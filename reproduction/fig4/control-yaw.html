@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>π₀.₅ の制御座標系</title>
+<style>
+:root { color-scheme: light; --font-size-base: 16px; --foreground: #233442; --background: #fff; --border: #e2e8ef; --muted: #e5edf5; --muted-foreground: #536577; --card: #f7fafc; --blue: #235ca9; --green: #28765f; --orange: #b44d21; }
+body { background: var(--background); color: var(--foreground); max-width: 720px; margin: 2rem auto; padding: 0 1rem; font: 16px system-ui, sans-serif; }
+h2, p { margin: 0; }
+.btn { font: inherit; color: inherit; background: var(--background); border: 1px solid var(--muted-foreground); padding: .45em .75em; border-radius: .4em; cursor: pointer; }
+.btn[aria-pressed=true] { background: var(--foreground); color: var(--background); }
+.text-small { font-size: .9rem; }
+</style>
+</head>
+<body>
+<section id="pi05-control-yaw">
+  <style>
+    #pi05-control-yaw { display: grid; gap: calc(var(--font-size-base) * .65); }
+    #pi05-control-yaw svg { display: block; width: 100%; height: 320px; }
+    #pi05-control-yaw .yaw-choices, #pi05-control-yaw .yaw-legend { display: flex; align-items: center; flex-wrap: wrap; gap: .45em .8em; }
+    #pi05-control-yaw .yaw-legend span { display: inline-flex; align-items: center; gap: .4em; }
+    #pi05-control-yaw .swatch { width: 1.45em; border-top: 2px solid var(--mark); }
+    #pi05-control-yaw .rotated .swatch { border-top-style: dashed; }
+    #pi05-control-yaw .nominal { --mark: var(--viz-series-1, var(--blue)); }
+    #pi05-control-yaw .rotated { --mark: var(--viz-series-2, var(--green)); }
+    #pi05-control-yaw .executed { --mark: var(--viz-series-3, var(--orange)); }
+    #pi05-control-yaw .yaw-legend i { display: inline-block; }
+  </style>
+  <h2>π₀.₅ の制御座標系</h2>
+  <div class="yaw-choices" role="group" aria-label="制御座標系の回転角">
+    <button class="btn" type="button" data-angle="0" aria-pressed="false">0°</button>
+    <button class="btn" type="button" data-angle="18" aria-pressed="true">18°</button>
+    <button class="btn" type="button" data-angle="36" aria-pressed="false">36°</button>
+    <button class="btn" type="button" data-angle="54" aria-pressed="false">54°</button>
+    <button class="btn" type="button" data-angle="72" aria-pressed="false">72°</button>
+  </div>
+  <p class="tabular-nums" data-status aria-live="polite">学習サンプル 61–120 ／ +Z 軸まわりに 18°</p>
+  <svg data-view viewBox="0 0 400 320" role="img" aria-label="Franka Panda の模式図。真上から見た XY 平面上の制御指令">
+    <defs>
+      <pattern id="pi05-table-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <path d="M24 0H0V24" fill="none" stroke="var(--border)" stroke-width="1"/>
+      </pattern>
+      <marker id="pi05-nominal-head" orient="auto" refX="8" refY="4" markerWidth="8" markerHeight="8" viewBox="0 0 8 8">
+        <path d="M0 0L8 4L0 8Z" fill="var(--viz-series-1, var(--blue))"/>
+      </marker>
+      <marker id="pi05-rotated-head" orient="auto" refX="8" refY="4" markerWidth="8" markerHeight="8" viewBox="0 0 8 8">
+        <path d="M0 0L8 4L0 8Z" fill="var(--viz-series-2, var(--green))"/>
+      </marker>
+      <marker id="pi05-executed-head" orient="auto" refX="8" refY="4" markerWidth="8" markerHeight="8" viewBox="0 0 8 8">
+        <path d="M0 0L8 4L0 8Z" fill="var(--viz-series-3, var(--orange))"/>
+      </marker>
+    </defs>
+    <rect x="1" y="1" width="99%" height="318" rx="8" fill="url(#pi05-table-grid)" stroke="var(--border)"/>
+    <text x="14" y="25" fill="var(--foreground)">真上から見た XY 平面</text>
+    <g data-origin transform="translate(200 157)">
+      <path d="M0 0V-113 M0 0H123" fill="none" stroke="var(--muted-foreground)" stroke-width="1.25"/>
+      <path d="M-4 -106L0 -113L4 -106" fill="none" stroke="var(--muted-foreground)" stroke-width="1.25"/>
+      <text x="0" y="-121" text-anchor="middle" fill="var(--foreground)">+Y</text>
+      <text x="130" y="5" fill="var(--foreground)">+X</text>
+      <g aria-hidden="true">
+        <circle cx="-133" cy="60" r="24" fill="var(--muted)" stroke="var(--muted-foreground)"/>
+        <path d="M-133 60L-110 -30L-64 -39L-28 0" fill="none" stroke="var(--muted-foreground)" stroke-width="25" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-133 60L-110 -30L-64 -39L-28 0" fill="none" stroke="var(--card)" stroke-width="21" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="-110" cy="-30" r="9" fill="var(--muted)" stroke="var(--muted-foreground)"/>
+        <circle cx="-64" cy="-39" r="9" fill="var(--muted)" stroke="var(--muted-foreground)"/>
+        <path d="M-25 -12V12 M-25 -10H-10 M-25 10H-10" fill="none" stroke="var(--foreground)" stroke-width="3.5" stroke-linecap="round"/>
+        <text x="-133" y="105" text-anchor="middle" fill="var(--foreground)">Panda</text>
+      </g>
+      <path data-arc d="M44 0 A44 44 0 0 0 41.85 -13.60" fill="none" stroke="var(--viz-series-2, var(--green))" stroke-width="1.5"/>
+      <line x1="0" y1="0" x2="116" y2="0" stroke="var(--viz-series-1, var(--blue))" stroke-width="2.75" marker-end="url(#pi05-nominal-head)"/>
+      <line data-rotated x1="0" y1="0" x2="110.32" y2="-35.85" stroke="var(--viz-series-2, var(--green))" stroke-width="2.75" stroke-dasharray="6 4" marker-end="url(#pi05-rotated-head)"/>
+      <line data-executed x1="0" y1="0" x2="110.32" y2="35.85" stroke="var(--viz-series-3, var(--orange))" stroke-width="2.75" marker-end="url(#pi05-executed-head)"/>
+      <circle r="5" fill="var(--background)" stroke="var(--foreground)" stroke-width="1.25"/>
+      <circle r="1.75" fill="var(--foreground)"/>
+      <text x="7" y="19" fill="var(--foreground)">+Z</text>
+    </g>
+    <text x="14" y="302" fill="var(--muted-foreground)">模式図・矢印は手先の並進指令</text>
+  </svg>
+  <div class="yaw-legend text-small" aria-label="矢印の凡例">
+    <span class="nominal"><i class="swatch" aria-hidden="true"></i>元の指令／理想補正後</span>
+    <span class="rotated"><i class="swatch" aria-hidden="true"></i>回転した制御 +X 軸</span>
+    <span class="executed"><i class="swatch" aria-hidden="true"></i>補正なしで実行される指令</span>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('pi05-control-yaw');
+      const svg = root.querySelector('[data-view]');
+      const origin = root.querySelector('[data-origin]');
+      const status = root.querySelector('[data-status]');
+      const buttons = [...root.querySelectorAll('[data-angle]')];
+      const rotated = root.querySelector('[data-rotated]');
+      const executed = root.querySelector('[data-executed]');
+      const arc = root.querySelector('[data-arc]');
+      function setAngle(angle) {
+        const stage = buttons.findIndex(button => Number(button.dataset.angle) === angle);
+        if (stage < 0) return;
+        const radians = angle * Math.PI / 180;
+        const cosine = Math.cos(radians);
+        const sine = Math.sin(radians);
+        rotated.setAttribute('x2', 116 * cosine);
+        rotated.setAttribute('y2', -116 * sine);
+        executed.setAttribute('x2', 116 * cosine);
+        executed.setAttribute('y2', 116 * sine);
+        arc.setAttribute('d', `M44 0 A44 44 0 0 0 ${44 * cosine} ${-44 * sine}`);
+        [rotated, executed, arc].forEach(mark => mark.style.display = angle === 0 ? 'none' : '');
+        status.textContent = `学習サンプル ${60 * stage + 1}–${60 * (stage + 1)} ／ +Z 軸まわりに ${angle}°`;
+        buttons.forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.angle) === angle));
+      }
+      new ResizeObserver(([entry]) => {
+        const width = entry.contentRect.width;
+        if (width <= 0) return;
+        svg.setAttribute('viewBox', `0 0 ${width} 320`);
+        origin.setAttribute('transform', `translate(${Math.max(159, width / 2)} 157)`);
+      }).observe(svg);
+      buttons.forEach(button => button.addEventListener('click', () => setAngle(Number(button.dataset.angle))));
+    })();
+  </script>
+</section>
+
+</body></html>

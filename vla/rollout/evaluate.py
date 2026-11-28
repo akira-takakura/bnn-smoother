@@ -31,6 +31,7 @@ import json
 import os
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -72,6 +73,8 @@ def parse_args(argv=None):
     parser.add_argument("--task", type=int, action="append")
     parser.add_argument("--episode", type=int, action="append",
                         help="index 0..4, selecting initial states 10..14")
+    parser.add_argument("--record-video", action="store_true",
+                        help="record the fixed LIBERO camera for each episode")
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1,
                         help="split evaluation points across parallel workers")
@@ -178,7 +181,44 @@ def _load_state(name: str, net, payload: dict) -> None:
 # One episode
 # =============================================================================
 
-def episode(policy, env, state, prompt, seed, predict, normalization, theta, cfg):
+@contextmanager
+def episode_recorder(path):
+    """Record agent-view RGB observations without changing what the policy receives."""
+    if path is None:
+        yield None
+        return
+
+    import cv2
+    import numpy as np
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".partial.mp4")
+    writer = None
+
+    def record(observation):
+        nonlocal writer
+        rgb = np.ascontiguousarray(observation["agentview_image"][::-1, ::-1])
+        if writer is None:
+            height, width = rgb.shape[:2]
+            writer = cv2.VideoWriter(str(temporary), cv2.VideoWriter_fourcc(*"mp4v"),
+                                     20.0, (width, height))
+            if not writer.isOpened():
+                raise RuntimeError(f"Could not open video writer for {temporary}")
+        writer.write(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+
+    try:
+        yield record
+        if writer is not None:
+            writer.release()
+            writer = None
+            temporary.replace(path)
+    finally:
+        if writer is not None:
+            writer.release()
+        temporary.unlink(missing_ok=True)
+
+
+def episode(policy, env, state, prompt, seed, predict, normalization, theta, cfg, record=None):
     """Run one LIBERO episode with the adapter in the loop.
 
     Preprocessing, seeding, residual application and the action budget are the
@@ -199,6 +239,8 @@ def episode(policy, env, state, prompt, seed, predict, normalization, theta, cfg
     env.seed(seed)
     env.reset()
     observation = env.set_init_state(state)
+    if record is not None:
+        record(observation)
 
     queue = collections.deque()
     inverse = torch.tensor(rotation(-theta), dtype=torch.float64)
@@ -208,6 +250,8 @@ def episode(policy, env, state, prompt, seed, predict, normalization, theta, cfg
     for t in range(settle + horizon):
         if t < settle:
             observation, _, _, _ = env.step(LIBERO_DUMMY_ACTION)
+            if record is not None:
+                record(observation)
             continue
         if not queue:
             def image(name):
@@ -234,6 +278,8 @@ def episode(policy, env, state, prompt, seed, predict, normalization, theta, cfg
             actions[:, :7] = action.numpy()
             queue.extend(actions[:cfg["replan_steps"]])
         observation, _, done, _ = env.step(queue.popleft().tolist())
+        if record is not None:
+            record(observation)
         if done:
             return True, t - settle + 1
     return False, horizon
@@ -312,21 +358,25 @@ def execute(args, cfg, selected):
             try:
                 for _, _, _, _, ep in task_group:
                     path = args.output / f"episodes/{seed}/{name}/{step:03d}/{task_id}_{ep}.json"
-                    if path.exists():
+                    video = path.with_suffix(".mp4") if args.record_video else None
+                    if path.exists() and (video is None or video.is_file()):
                         rows.append(json.loads(path.read_text()))
                         continue
                     if env is None:
                         env, prompt = _get_libero_env(
                             task, cfg["image_size"], seed + 1000, 0.0, 0.0, None, 1.0)
                     started = time.monotonic()
-                    success, steps = episode(
-                        policy, env, states[cfg["initial_state_indices"][ep]], prompt,
-                        seed + 1000 + ep, predict, normalization, theta, cfg)
+                    with episode_recorder(video) as record:
+                        success, steps = episode(
+                            policy, env, states[cfg["initial_state_indices"][ep]], prompt,
+                            seed + 1000 + ep, predict, normalization, theta, cfg, record)
                     row = {"seed": seed, "method": name, "samples_seen": step,
                            "task": task_id, "episode": ep,
                            "initial_state_index": cfg["initial_state_indices"][ep],
                            "success": bool(success), "steps": steps, "theta": theta,
                            "seconds": time.monotonic() - started, "status": "complete"}
+                    if video is not None:
+                        row["video"] = video.relative_to(args.output).as_posix()
                     write(path, row)
                     rows.append(row)
                     print(seed, name, step, task_id, ep, "success", success,
@@ -349,14 +399,15 @@ def main(argv=None):
         setattr(args, name, getattr(args, name).expanduser().resolve())
     require(args.output != args.adapters, "Keep rollout output separate from adapters")
 
-    cfg = yaml.safe_load(args.config.read_text())
+    cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     selected = selection(args, cfg)
     plan = {"mode": "execute" if args.execute else "dry-run", "episodes": len(selected),
             "seeds": sorted({c[0] for c in selected}),
             "methods": sorted({c[1] for c in selected}),
             "checkpoints": sorted({c[2] for c in selected}),
             "shard": f"{args.shard_index}/{args.num_shards}",
-            "adapters": str(args.adapters), "output": str(args.output)}
+            "adapters": str(args.adapters), "output": str(args.output),
+            "record_video": args.record_video}
     print(json.dumps(plan, indent=2), flush=True)
 
     if args.execute:
