@@ -1,4 +1,4 @@
-"""Compose two recorded checkpoints into one labelled four-method video."""
+"""Compose two recorded checkpoints into a labelled comparison video."""
 
 import argparse
 import json
@@ -28,12 +28,12 @@ def render_checkpoint(rows, root, writer):
             stack.callback(capture.release)
         if not all(capture.isOpened() and capture.get(cv2.CAP_PROP_FPS) == 20
                    for capture in captures):
-            raise ValueError("All four input recordings must be readable 20 fps MP4s")
+            raise ValueError("All input recordings must be readable 20 fps MP4s")
 
         sample = rows[0]["samples_seen"]
         yaw = math.degrees(rows[0]["theta"])
-        board = np.full((TITLE_HEIGHT + 2 * (PANEL_SIZE + PANEL_HEADER), 2 * PANEL_SIZE, 3),
-                        (27, 23, 19), dtype=np.uint8)
+        width, height = canvas_size(len(rows))
+        board = np.full((height, width, 3), (27, 23, 19), dtype=np.uint8)
         text(board, f"Training samples: {sample}  |  yaw: {yaw:g} deg", 12, 28, 0.73)
         for index, row in enumerate(rows):
             x = (index % 2) * PANEL_SIZE
@@ -64,6 +64,11 @@ def next_frame(captures, finished, board):
     return advanced
 
 
+def canvas_size(method_count):
+    panel_rows = (method_count + 1) // 2
+    return 2 * PANEL_SIZE, TITLE_HEIGHT + panel_rows * (PANEL_SIZE + PANEL_HEADER)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path, help="results.json from the recorded rollout")
@@ -72,19 +77,22 @@ def main():
     rows = json.loads(args.results.read_text(encoding="utf-8"))["rows"]
     identities = {(r["seed"], r["task"], r["episode"], r["initial_state_index"]) for r in rows}
     checkpoints = sorted({r["samples_seen"] for r in rows})
+    recorded_methods = {r["method"] for r in rows}
+    methods = [method for method in METHODS if method in recorded_methods]
     by_key = {(r["samples_seen"], r["method"]): r for r in rows}
-    expected = {(step, method) for step in checkpoints for method in METHODS}
-    if len(identities) != 1 or len(checkpoints) != 2 or len(rows) != 8 or by_key.keys() != expected:
-        parser.error("expected four methods at two checkpoints for the same episode and initial state")
+    expected = {(step, method) for step in checkpoints for method in methods}
+    if (len(identities) != 1 or len(checkpoints) != 2 or len(methods) < 2
+            or len(rows) != len(expected) or by_key.keys() != expected):
+        parser.error("expected the same methods at two checkpoints for one episode and initial state")
 
     temporary = args.output.with_suffix(".partial.mp4")
-    size = (2 * PANEL_SIZE, TITLE_HEIGHT + 2 * (PANEL_SIZE + PANEL_HEADER))
+    size = canvas_size(len(methods))
     writer = cv2.VideoWriter(str(temporary), cv2.VideoWriter_fourcc(*"mp4v"), 20, size)
     if not writer.isOpened():
         parser.error(f"could not open {temporary} for writing")
     try:
         for step in checkpoints:
-            render_checkpoint([by_key[step, method] for method in METHODS], args.results.parent,
+            render_checkpoint([by_key[step, method] for method in methods], args.results.parent,
                               writer)
         writer.release()
         temporary.replace(args.output)
