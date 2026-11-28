@@ -29,3 +29,10 @@ uv run --project vla/rollout python vla/rollout/evaluate.py \
 ```
 
 The evaluator writes each camera recording next to its episode JSON under `out/fig4_video/episodes/`. The JSON reports the actual success, number of steps, and yaw in radians. Each clip is a separate evaluation episode with the same initial state. The yaw remains fixed within the episode.
+
+To compose the eight recordings into one two-stage comparison:
+
+```sh
+uv run --project vla/rollout python reproduction/fig4/compare_videos.py \
+    out/fig4_video/results.json out/fig4_video/comparison.mp4
+```
